@@ -8,6 +8,57 @@ on:
 
 jobs:
   build:
-    uses: cutefishos/.github/.github/workflows/build.yml@main
-    with:
-      dependencies: icons cutefish-toolkit cutefish-framework
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git curl cmake ninja-build clang build-essential pkg-config python3 \
+            libwayland-dev wayland-protocols libegl-dev libgles-dev libxkbcommon-dev libsystemd-dev \
+            libfontconfig-dev libfreetype-dev libharfbuzz-dev libicu-dev \
+            libpng-dev libjpeg-dev zlib1g-dev libexpat1-dev \
+            libwebp-dev libtiff-dev libheif-dev libjxl-dev \
+            libpipewire-0.3-dev libspa-0.2-dev libgtest-dev \
+            liblcms2-dev libopenjp2-7-dev libhwy-dev libabsl-dev \
+            libcrypt-dev libxcursor-dev
+
+      - name: Checkout settings
+        uses: actions/checkout@v4
+        with:
+          path: settings
+
+      - name: Checkout cutefish-toolkit fork
+        uses: actions/checkout@v4
+        with:
+          repository: someone-idont-know/cutefish-toolkit
+          path: cutefish-toolkit
+
+      - name: Checkout cutefish-framework fork
+        uses: actions/checkout@v4
+        with:
+          repository: someone-idont-know/cutefish-framework
+          path: cutefish-framework
+
+      - name: Build and install cutefish-toolkit
+        run: |
+          cd cutefish-toolkit
+          scripts/fetch-skia.sh
+          cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+          ninja -C build
+          ninja -C build install
+
+      - name: Build and install cutefish-framework
+        run: |
+          cd cutefish-framework
+          scripts/fetch-pdfium.sh
+          cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+          ninja -C build
+          ninja -C build install
+
+      - name: Build settings
+        run: |
+          cmake -S settings -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+          ninja -C build
