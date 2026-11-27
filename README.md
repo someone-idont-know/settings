@@ -7,8 +7,8 @@ The System Settings application for Cutefish Desktop (With custom accent colors 
 
 ## Dependencies
 
-Settings is built on [cutefish-toolkit](https://github.com/cutefishos/cutefish-toolkit)
-and the clients of [cutefish-framework](https://github.com/cutefishos/cutefish-framework);
+Settings is built on [cutefish-toolkit](https://github.com/someone-idont-know/cutefish-toolkit.git)
+and the clients of [cutefish-framework](https://github.com/someone-idont-know/cutefish-framework.git);
 install those first.
 
 Arch/Manjaro Dependencies:
