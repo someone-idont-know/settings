@@ -108,6 +108,35 @@ std::string colorToHex(Color color)
     return buf;
 }
 
+std::string encodeCustomAccent(Color iconColor, bool darkMode)
+{
+    const HslValues hsl = colorToHsl(iconColor);
+    const double maxUiLight = darkMode ? 0.76 : 0.54;
+    const Color uiColor = hsl.light > maxUiLight
+            ? hslToColor(hsl.hueDeg, hsl.sat, maxUiLight)
+            : iconColor;
+    return colorToHex(uiColor) + ":" + colorToHex(iconColor);
+}
+
+Color parseIconShadeFromCustom(const std::string& raw, Color fallback)
+{
+    const size_t colon = raw.find(':');
+    const std::string hex = (colon != std::string::npos) ? raw.substr(colon + 1) : raw;
+    if (hex.size() != 7 || hex.front() != '#')
+        return fallback;
+    uint32_t rgb = 0;
+    for (size_t i = 1; i < 7; ++i) {
+        const char ch = hex[i];
+        uint32_t v = 0;
+        if (ch >= '0' && ch <= '9') v = uint32_t(ch - '0');
+        else if (ch >= 'a' && ch <= 'f') v = uint32_t(ch - 'a' + 10);
+        else if (ch >= 'A' && ch <= 'F') v = uint32_t(ch - 'A' + 10);
+        else return fallback;
+        rgb = (rgb << 4) | v;
+    }
+    return Color::rgb(rgb);
+}
+
 class AccentColorSlider : public View
 {
 public:
@@ -480,14 +509,14 @@ public:
 m_colorSlider->onColorPicked = [this](Color picked) {
 if (m_appearance.autoAccentFromWallpaper())
 m_appearance.setAutoAccentFromWallpaper(false);
-m_appearance.setCustomAccentColor(colorToHex(picked));
+m_appearance.setCustomAccentColor(encodeCustomAccent(picked, Theme::current().darkMode));
 };
 m_colorSlider->setLayoutHints({.fillWidth = true});
 m_lightnessSlider = accentCard->addChild<AccentLightnessSlider>();
 m_lightnessSlider->onColorPicked = [this](Color picked) {
 if (m_appearance.autoAccentFromWallpaper())
 m_appearance.setAutoAccentFromWallpaper(false);
-m_appearance.setCustomAccentColor(colorToHex(picked));
+m_appearance.setCustomAccentColor(encodeCustomAccent(picked, Theme::current().darkMode));
 };
 m_lightnessSlider->setLayoutHints({.fillWidth = true});
         tiles->setLayoutHints({.fillWidth = true, .minimumWidth = tiles->minimumWidth()});
@@ -544,8 +573,9 @@ private:
         m_auto->setChecked(automatic);
         for (size_t i = 0; i < m_swatches.size(); ++i)
             m_swatches[i]->setChecked(theme.highlight == kAccentColors[i]);
-        m_colorSlider->setColor(theme.highlight);
-        m_lightnessSlider->setColor(theme.highlight);
+        const Color sliderColor = parseIconShadeFromCustom(m_appearance.customAccentColor(), theme.highlight);
+        m_colorSlider->setColor(sliderColor);
+        m_lightnessSlider->setColor(sliderColor);
         m_autoAccent->setChecked(m_appearance.autoAccentFromWallpaper());
         m_tintedIcons->setChecked(m_appearance.tintedIcons());
         m_reduceTransparency->setChecked(m_appearance.reduceTransparency());
