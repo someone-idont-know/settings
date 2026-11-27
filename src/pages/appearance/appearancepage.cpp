@@ -38,33 +38,42 @@ constexpr std::array<Color, 7> kAccentColors = {accent::blue, accent::red, accen
                                                 accent::pink, accent::orange, accent::grey};
 
 
-Color hsvToColor(double hueDeg, double sat = 0.82, double val = 0.96)
+Color hslToColor(double hueDeg, double sat = 0.82, double light = 0.52)
 {
-    const double h = std::fmod(std::fmod(hueDeg, 360.0) + 360.0, 360.0) / 60.0;
-    const double c = val * sat;
-    const double x = c * (1.0 - std::fabs(std::fmod(h, 2.0) - 1.0));
-    const double m = val - c;
+    const double h = std::fmod(std::fmod(hueDeg, 360.0) + 360.0, 360.0);
+    const double s = std::clamp(sat, 0.0, 1.0);
+    const double l = std::clamp(light, 0.0, 1.0);
+    const double c = (1.0 - std::fabs(2.0 * l - 1.0)) * s;
+    const double x = c * (1.0 - std::fabs(std::fmod(h / 60.0, 2.0) - 1.0));
+    const double m = l - c / 2.0;
     double r = 0, g = 0, b = 0;
-    if (h < 1.0) {
+    if (h < 60.0) {
         r = c; g = x; b = 0;
-    } else if (h < 2.0) {
+    } else if (h < 120.0) {
         r = x; g = c; b = 0;
-    } else if (h < 3.0) {
+    } else if (h < 180.0) {
         r = 0; g = c; b = x;
-    } else if (h < 4.0) {
+    } else if (h < 240.0) {
         r = 0; g = x; b = c;
-    } else if (h < 5.0) {
+    } else if (h < 300.0) {
         r = x; g = 0; b = c;
     } else {
         r = c; g = 0; b = x;
     }
-    const uint32_t rb = uint32_t(std::lround((r + m) * 255.0));
-    const uint32_t gb = uint32_t(std::lround((g + m) * 255.0));
-    const uint32_t bb = uint32_t(std::lround((b + m) * 255.0));
+    const uint32_t rb = uint32_t(std::lround(std::clamp(r + m, 0.0, 1.0) * 255.0));
+    const uint32_t gb = uint32_t(std::lround(std::clamp(g + m, 0.0, 1.0) * 255.0));
+    const uint32_t bb = uint32_t(std::lround(std::clamp(b + m, 0.0, 1.0) * 255.0));
     return Color::rgb((rb << 16) | (gb << 8) | bb);
 }
 
-double colorToHueNormalized(Color color)
+struct HslValues
+{
+    double hueDeg = 216.0;
+    double sat = 0.82;
+    double light = 0.52;
+};
+
+HslValues colorToHsl(Color color)
 {
     const double r = color.r / 255.0;
     const double g = color.g / 255.0;
@@ -72,8 +81,10 @@ double colorToHueNormalized(Color color)
     const double maxC = std::max({r, g, b});
     const double minC = std::min({r, g, b});
     const double delta = maxC - minC;
+    const double l = (maxC + minC) / 2.0;
     if (delta < 1e-6)
-        return 0.6;
+        return {216.0, 0.0, l};
+    const double s = delta / (1.0 - std::fabs(2.0 * l - 1.0));
     double h = 0.0;
     if (maxC == r)
         h = std::fmod((g - b) / delta, 6.0);
@@ -84,8 +95,11 @@ double colorToHueNormalized(Color color)
     h *= 60.0;
     if (h < 0.0)
         h += 360.0;
-    return std::clamp(h / 360.0, 0.0, 1.0);
+    return {h, std::clamp(s, 0.0, 1.0), std::clamp(l, 0.0, 1.0)};
 }
+
+constexpr double kMinAccentLightness = 0.24;
+constexpr double kMaxAccentLightness = 0.84;
 
 std::string colorToHex(Color color)
 {
@@ -103,8 +117,12 @@ public:
     {
         if (m_pressed)
             return;
+        const HslValues hsl = colorToHsl(color);
+        if (hsl.sat > 0.05)
+            m_hueDeg = hsl.hueDeg;
+        m_lightness = std::clamp(hsl.light, kMinAccentLightness, kMaxAccentLightness);
         m_color = color;
-        m_position = colorToHueNormalized(color);
+        m_position = std::clamp(m_hueDeg / 360.0, 0.0, 1.0);
         requestPaint();
     }
 
@@ -127,13 +145,13 @@ protected:
             {track.x, track.y},
             {track.right(), track.y},
             {
-                {0.0 / 6.0, hsvToColor(0.0)},
-                {1.0 / 6.0, hsvToColor(60.0)},
-                {2.0 / 6.0, hsvToColor(120.0)},
-                {3.0 / 6.0, hsvToColor(180.0)},
-                {4.0 / 6.0, hsvToColor(240.0)},
-                {5.0 / 6.0, hsvToColor(300.0)},
-                {6.0 / 6.0, hsvToColor(360.0)},
+                {0.0 / 6.0, hslToColor(0.0, 0.82, m_lightness)},
+                {1.0 / 6.0, hslToColor(60.0, 0.82, m_lightness)},
+                {2.0 / 6.0, hslToColor(120.0, 0.82, m_lightness)},
+                {3.0 / 6.0, hslToColor(180.0, 0.82, m_lightness)},
+                {4.0 / 6.0, hslToColor(240.0, 0.82, m_lightness)},
+                {5.0 / 6.0, hslToColor(300.0, 0.82, m_lightness)},
+                {6.0 / 6.0, hslToColor(360.0, 0.82, m_lightness)},
             },
         };
         painter.fillRoundedRect(track, trackHeight / 2.0, spectrum);
@@ -177,13 +195,114 @@ private:
         constexpr double pad = 12.0;
         const double usable = std::max(1.0, geometry().width - 2.0 * pad);
         m_position = std::clamp((x - pad) / usable, 0.0, 1.0);
-        m_color = hsvToColor(m_position * 360.0);
+        m_hueDeg = m_position * 360.0;
+        m_color = hslToColor(m_hueDeg, 0.82, m_lightness);
         requestPaint();
         if (onColorPicked)
             onColorPicked(m_color);
     }
 
     double m_position = 0.6;
+    double m_hueDeg = 216.0;
+    double m_lightness = 0.52;
+    Color m_color = accent::blue;
+    bool m_pressed = false;
+};
+
+class AccentLightnessSlider : public View
+{
+public:
+    AccentLightnessSlider() = default;
+
+    void setColor(Color color)
+    {
+        if (m_pressed)
+            return;
+        const HslValues hsl = colorToHsl(color);
+        if (hsl.sat > 0.05)
+            m_hueDeg = hsl.hueDeg;
+        m_sat = hsl.sat > 0.05 ? std::clamp(hsl.sat, 0.25, 0.95) : 0.82;
+        const double clampedL = std::clamp(hsl.light, kMinAccentLightness, kMaxAccentLightness);
+        m_position = (clampedL - kMinAccentLightness) / (kMaxAccentLightness - kMinAccentLightness);
+        m_color = color;
+        requestPaint();
+    }
+
+    SizeF sizeHint() const override { return {200, 32}; }
+    bool acceptsPointer() const override { return true; }
+
+    std::function<void(Color)> onColorPicked;
+
+protected:
+    void paint(Painter& painter) override
+    {
+        const RectF bounds = localRect();
+        constexpr double trackHeight = 14.0;
+        constexpr double handleDiameter = 24.0;
+        const double pad = handleDiameter / 2.0;
+        const RectF track{bounds.x + pad, bounds.y + (bounds.height - trackHeight) / 2.0,
+                          std::max(1.0, bounds.width - 2.0 * pad), trackHeight};
+
+        const LinearGradient shades{
+            {track.x, track.y},
+            {track.right(), track.y},
+            {
+                {0.0, hslToColor(m_hueDeg, m_sat, kMinAccentLightness)},
+                {0.5, hslToColor(m_hueDeg, m_sat, (kMinAccentLightness + kMaxAccentLightness) * 0.5)},
+                {1.0, hslToColor(m_hueDeg, m_sat, kMaxAccentLightness)},
+            },
+        };
+        painter.fillRoundedRect(track, trackHeight / 2.0, shades);
+        painter.strokeRoundedRect(track, trackHeight / 2.0, Color::rgb(0x000000).withAlpha(0.14), 1);
+
+        const double cx = track.x + m_position * track.width;
+        const double cy = bounds.y + bounds.height / 2.0;
+        const RectF handle{cx - pad, cy - pad, handleDiameter, handleDiameter};
+        painter.drawShadow(handle, pad, 3.0, Color::rgb(0x000000).withAlpha(0.28), {0, 1});
+        painter.drawSmoothRectangle(handle, pad, Color::rgb(0xFFFFFF), 1.5, Color::rgb(0x000000).withAlpha(0.12));
+        painter.fillEllipse(handle.shrunk(Margins::all(4.5)), m_color);
+    }
+
+    void pointerPress(const PointerEvent& event) override
+    {
+        if (event.button != MouseButton::Left)
+            return;
+        m_pressed = true;
+        updateFromX(event.position.x);
+    }
+
+    void pointerMove(const PointerEvent& event) override
+    {
+        if (!m_pressed)
+            return;
+        updateFromX(event.position.x);
+    }
+
+    void pointerRelease(const PointerEvent& event) override
+    {
+        if (!m_pressed)
+            return;
+        updateFromX(event.position.x);
+        m_pressed = false;
+        requestPaint();
+    }
+
+private:
+    void updateFromX(double x)
+    {
+        constexpr double pad = 12.0;
+        const double usable = std::max(1.0, geometry().width - 2.0 * pad);
+        m_position = std::clamp((x - pad) / usable, 0.0, 1.0);
+        const double light = kMinAccentLightness + m_position * (kMaxAccentLightness - kMinAccentLightness);
+        m_color = hslToColor(m_hueDeg, m_sat, light);
+        requestPaint();
+        if (onColorPicked)
+            onColorPicked(m_color);
+    }
+
+    double m_position = 0.47;
+    double m_hueDeg = 216.0;
+    double m_sat = 0.82;
     Color m_color = accent::blue;
     bool m_pressed = false;
 };
@@ -358,12 +477,19 @@ public:
         swatches->setLayoutHints(swatchHints);
 
         m_colorSlider = accentCard->addChild<AccentColorSlider>();
-        m_colorSlider->onColorPicked = [this](Color picked) {
-            if (m_appearance.autoAccentFromWallpaper())
-                m_appearance.setAutoAccentFromWallpaper(false);
-            m_appearance.setCustomAccentColor(colorToHex(picked));
-        };
-        m_colorSlider->setLayoutHints({.fillWidth = true});
+m_colorSlider->onColorPicked = [this](Color picked) {
+if (m_appearance.autoAccentFromWallpaper())
+m_appearance.setAutoAccentFromWallpaper(false);
+m_appearance.setCustomAccentColor(colorToHex(picked));
+};
+m_colorSlider->setLayoutHints({.fillWidth = true});
+m_lightnessSlider = accentCard->addChild<AccentLightnessSlider>();
+m_lightnessSlider->onColorPicked = [this](Color picked) {
+if (m_appearance.autoAccentFromWallpaper())
+m_appearance.setAutoAccentFromWallpaper(false);
+m_appearance.setCustomAccentColor(colorToHex(picked));
+};
+m_lightnessSlider->setLayoutHints({.fillWidth = true});
         tiles->setLayoutHints({.fillWidth = true, .minimumWidth = tiles->minimumWidth()});
 
         Card* transparency = content()->addChild<Card>(Card::Style::List);
@@ -419,6 +545,7 @@ private:
         for (size_t i = 0; i < m_swatches.size(); ++i)
             m_swatches[i]->setChecked(theme.highlight == kAccentColors[i]);
         m_colorSlider->setColor(theme.highlight);
+        m_lightnessSlider->setColor(theme.highlight);
         m_autoAccent->setChecked(m_appearance.autoAccentFromWallpaper());
         m_tintedIcons->setChecked(m_appearance.tintedIcons());
         m_reduceTransparency->setChecked(m_appearance.reduceTransparency());
@@ -432,6 +559,7 @@ private:
     ImageSelectionItem* m_auto;
     std::vector<AccentSwatch*> m_swatches;
     AccentColorSlider* m_colorSlider;
+    AccentLightnessSlider* m_lightnessSlider;
     SwitchRow* m_autoAccent;
     SwitchRow* m_tintedIcons;
     SwitchRow* m_reduceTransparency;
