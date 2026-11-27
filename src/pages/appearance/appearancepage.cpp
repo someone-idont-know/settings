@@ -38,7 +38,7 @@ constexpr std::array<Color, 7> kAccentColors = {accent::blue, accent::red, accen
                                                 accent::pink, accent::orange, accent::grey};
 
 
-Color hslToColor(double hueDeg, double sat = 0.82, double light = 0.52)
+Color hslToColor(double hueDeg, double sat = 0.46, double light = 0.52)
 {
     const double h = std::fmod(std::fmod(hueDeg, 360.0) + 360.0, 360.0);
     const double s = std::clamp(sat, 0.0, 1.0);
@@ -69,7 +69,7 @@ Color hslToColor(double hueDeg, double sat = 0.82, double light = 0.52)
 struct HslValues
 {
     double hueDeg = 216.0;
-    double sat = 0.82;
+    double sat = 0.46;
     double light = 0.52;
 };
 
@@ -108,14 +108,9 @@ std::string colorToHex(Color color)
     return buf;
 }
 
-std::string encodeCustomAccent(Color iconColor, bool darkMode)
+std::string encodeCustomAccent(Color iconColor, bool)
 {
-    const HslValues hsl = colorToHsl(iconColor);
-    const double maxUiLight = darkMode ? 0.76 : 0.54;
-    const Color uiColor = hsl.light > maxUiLight
-            ? hslToColor(hsl.hueDeg, hsl.sat, maxUiLight)
-            : iconColor;
-    return colorToHex(uiColor) + ":" + colorToHex(iconColor);
+    return colorToHex(iconColor);
 }
 
 Color parseIconShadeFromCustom(const std::string& raw, Color fallback)
@@ -174,13 +169,13 @@ protected:
             {track.x, track.y},
             {track.right(), track.y},
             {
-                {0.0 / 6.0, hslToColor(0.0, 0.82, m_lightness)},
-                {1.0 / 6.0, hslToColor(60.0, 0.82, m_lightness)},
-                {2.0 / 6.0, hslToColor(120.0, 0.82, m_lightness)},
-                {3.0 / 6.0, hslToColor(180.0, 0.82, m_lightness)},
-                {4.0 / 6.0, hslToColor(240.0, 0.82, m_lightness)},
-                {5.0 / 6.0, hslToColor(300.0, 0.82, m_lightness)},
-                {6.0 / 6.0, hslToColor(360.0, 0.82, m_lightness)},
+                {0.0 / 6.0, hslToColor(0.0, 0.46, m_lightness)},
+                {1.0 / 6.0, hslToColor(60.0, 0.46, m_lightness)},
+                {2.0 / 6.0, hslToColor(120.0, 0.46, m_lightness)},
+                {3.0 / 6.0, hslToColor(180.0, 0.46, m_lightness)},
+                {4.0 / 6.0, hslToColor(240.0, 0.46, m_lightness)},
+                {5.0 / 6.0, hslToColor(300.0, 0.46, m_lightness)},
+                {6.0 / 6.0, hslToColor(360.0, 0.46, m_lightness)},
             },
         };
         painter.fillRoundedRect(track, trackHeight / 2.0, spectrum);
@@ -225,7 +220,7 @@ private:
         const double usable = std::max(1.0, geometry().width - 2.0 * pad);
         m_position = std::clamp((x - pad) / usable, 0.0, 1.0);
         m_hueDeg = m_position * 360.0;
-        m_color = hslToColor(m_hueDeg, 0.82, m_lightness);
+        m_color = hslToColor(m_hueDeg, 0.46, m_lightness);
         requestPaint();
         if (onColorPicked)
             onColorPicked(m_color);
@@ -250,7 +245,7 @@ public:
         const HslValues hsl = colorToHsl(color);
         if (hsl.sat > 0.05)
             m_hueDeg = hsl.hueDeg;
-        m_sat = hsl.sat > 0.05 ? std::clamp(hsl.sat, 0.25, 0.95) : 0.82;
+        m_sat = hsl.sat > 0.05 ? std::clamp(hsl.sat, 0.25, 0.55) : 0.46;
         const double clampedL = std::clamp(hsl.light, kMinAccentLightness, kMaxAccentLightness);
         m_position = (clampedL - kMinAccentLightness) / (kMaxAccentLightness - kMinAccentLightness);
         m_color = color;
@@ -331,7 +326,7 @@ private:
 
     double m_position = 0.47;
     double m_hueDeg = 216.0;
-    double m_sat = 0.82;
+    double m_sat = 0.46;
     Color m_color = accent::blue;
     bool m_pressed = false;
 };
