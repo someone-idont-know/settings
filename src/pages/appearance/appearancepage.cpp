@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <string>
 #include <functional>
 
 #include "base/i18n.h"
@@ -34,6 +36,157 @@ namespace {
 
 constexpr std::array<Color, 7> kAccentColors = {accent::blue, accent::red, accent::green, accent::purple,
                                                 accent::pink, accent::orange, accent::grey};
+
+
+Color hsvToColor(double hueDeg, double sat = 0.82, double val = 0.96)
+{
+    const double h = std::fmod(std::fmod(hueDeg, 360.0) + 360.0, 360.0) / 60.0;
+    const double c = val * sat;
+    const double x = c * (1.0 - std::fabs(std::fmod(h, 2.0) - 1.0));
+    const double m = val - c;
+    double r = 0, g = 0, b = 0;
+    if (h < 1.0) {
+        r = c; g = x; b = 0;
+    } else if (h < 2.0) {
+        r = x; g = c; b = 0;
+    } else if (h < 3.0) {
+        r = 0; g = c; b = x;
+    } else if (h < 4.0) {
+        r = 0; g = x; b = c;
+    } else if (h < 5.0) {
+        r = x; g = 0; b = c;
+    } else {
+        r = c; g = 0; b = x;
+    }
+    const uint32_t rb = uint32_t(std::lround((r + m) * 255.0));
+    const uint32_t gb = uint32_t(std::lround((g + m) * 255.0));
+    const uint32_t bb = uint32_t(std::lround((b + m) * 255.0));
+    return Color::rgb((rb << 16) | (gb << 8) | bb);
+}
+
+double colorToHueNormalized(Color color)
+{
+    const double r = color.r / 255.0;
+    const double g = color.g / 255.0;
+    const double b = color.b / 255.0;
+    const double maxC = std::max({r, g, b});
+    const double minC = std::min({r, g, b});
+    const double delta = maxC - minC;
+    if (delta < 1e-6)
+        return 0.6;
+    double h = 0.0;
+    if (maxC == r)
+        h = std::fmod((g - b) / delta, 6.0);
+    else if (maxC == g)
+        h = ((b - r) / delta) + 2.0;
+    else
+        h = ((r - g) / delta) + 4.0;
+    h *= 60.0;
+    if (h < 0.0)
+        h += 360.0;
+    return std::clamp(h / 360.0, 0.0, 1.0);
+}
+
+std::string colorToHex(Color color)
+{
+    char buf[16];
+    snprintf(buf, sizeof(buf), "#%02x%02x%02x", color.r, color.g, color.b);
+    return buf;
+}
+
+class AccentColorSlider : public View
+{
+public:
+    AccentColorSlider() = default;
+
+    void setColor(Color color)
+    {
+        if (m_pressed)
+            return;
+        m_color = color;
+        m_position = colorToHueNormalized(color);
+        requestPaint();
+    }
+
+    SizeF sizeHint() const override { return {200, 32}; }
+    bool acceptsPointer() const override { return true; }
+
+    std::function<void(Color)> onColorPicked;
+
+protected:
+    void paint(Painter& painter) override
+    {
+        const RectF bounds = localRect();
+        constexpr double trackHeight = 14.0;
+        constexpr double handleDiameter = 24.0;
+        const double pad = handleDiameter / 2.0;
+        const RectF track{bounds.x + pad, bounds.y + (bounds.height - trackHeight) / 2.0,
+                          std::max(1.0, bounds.width - 2.0 * pad), trackHeight};
+
+        const LinearGradient spectrum{
+            {track.x, track.y},
+            {track.right(), track.y},
+            {
+                {0.0 / 6.0, hsvToColor(0.0)},
+                {1.0 / 6.0, hsvToColor(60.0)},
+                {2.0 / 6.0, hsvToColor(120.0)},
+                {3.0 / 6.0, hsvToColor(180.0)},
+                {4.0 / 6.0, hsvToColor(240.0)},
+                {5.0 / 6.0, hsvToColor(300.0)},
+                {6.0 / 6.0, hsvToColor(360.0)},
+            },
+        };
+        painter.fillRoundedRect(track, trackHeight / 2.0, spectrum);
+        painter.strokeRoundedRect(track, trackHeight / 2.0, Color::rgb(0x000000).withAlpha(0.14), 1);
+
+        const double cx = track.x + m_position * track.width;
+        const double cy = bounds.y + bounds.height / 2.0;
+        const RectF handle{cx - pad, cy - pad, handleDiameter, handleDiameter};
+        painter.drawShadow(handle, pad, 3.0, Color::rgb(0x000000).withAlpha(0.28), {0, 1});
+        painter.drawSmoothRectangle(handle, pad, Color::rgb(0xFFFFFF), 1.5, Color::rgb(0x000000).withAlpha(0.12));
+        painter.fillEllipse(handle.shrunk(Margins::all(4.5)), m_color);
+    }
+
+    void pointerPress(const PointerEvent& event) override
+    {
+        if (event.button != MouseButton::Left)
+            return;
+        m_pressed = true;
+        updateFromX(event.position.x);
+    }
+
+    void pointerMove(const PointerEvent& event) override
+    {
+        if (!m_pressed)
+            return;
+        updateFromX(event.position.x);
+    }
+
+    void pointerRelease(const PointerEvent& event) override
+    {
+        if (!m_pressed)
+            return;
+        updateFromX(event.position.x);
+        m_pressed = false;
+        requestPaint();
+    }
+
+private:
+    void updateFromX(double x)
+    {
+        constexpr double pad = 12.0;
+        const double usable = std::max(1.0, geometry().width - 2.0 * pad);
+        m_position = std::clamp((x - pad) / usable, 0.0, 1.0);
+        m_color = hsvToColor(m_position * 360.0);
+        requestPaint();
+        if (onColorPicked)
+            onColorPicked(m_color);
+    }
+
+    double m_position = 0.6;
+    Color m_color = accent::blue;
+    bool m_pressed = false;
+};
 
 // Children at their preferred sizes, left to right, with as much of the
 // spacing as the width leaves, down to the minimum.
@@ -192,16 +345,32 @@ public:
         FittingRow* swatches = accentCard->addChild<FittingRow>(0, -ringMargin);
         for (size_t i = 0; i < kAccentColors.size(); ++i) {
             AccentSwatch* swatch = swatches->addChild<AccentSwatch>(kAccentColors[i]);
-            swatch->onClicked = [this, i] { m_appearance.setAccentColor(int(i)); };
+            swatch->onClicked = [this, i] {
+                if (m_appearance.autoAccentFromWallpaper())
+                    m_appearance.setAutoAccentFromWallpaper(false);
+                m_appearance.setAccentColor(int(i));
+            };
             m_swatches.push_back(swatch);
         }
         LayoutHints swatchHints{.fillWidth = true, .minimumWidth = swatches->minimumWidth()};
         swatchHints.margins.left = -ringMargin;
         swatchHints.margins.right = -ringMargin;
         swatches->setLayoutHints(swatchHints);
+
+        m_colorSlider = accentCard->addChild<AccentColorSlider>();
+        m_colorSlider->onColorPicked = [this](Color picked) {
+            if (m_appearance.autoAccentFromWallpaper())
+                m_appearance.setAutoAccentFromWallpaper(false);
+            m_appearance.setCustomAccentColor(colorToHex(picked));
+        };
+        m_colorSlider->setLayoutHints({.fillWidth = true});
         tiles->setLayoutHints({.fillWidth = true, .minimumWidth = tiles->minimumWidth()});
 
         Card* transparency = content()->addChild<Card>(Card::Style::List);
+        m_autoAccent = transparency->addChild<SwitchRow>(tr("Auto Accent from Wallpaper"));
+        m_autoAccent->onToggled = [this](bool checked) { m_appearance.setAutoAccentFromWallpaper(checked); };
+        m_tintedIcons = transparency->addChild<SwitchRow>(tr("Tinted Icons"));
+        m_tintedIcons->onToggled = [this](bool checked) { m_appearance.setTintedIcons(checked); };
         m_reduceTransparency = transparency->addChild<SwitchRow>(tr("Reduce Transparency"));
         m_reduceTransparency->onToggled = [this](bool checked) { m_appearance.setReduceTransparency(checked); };
         m_coloredWindowControls = transparency->addChild<SwitchRow>(tr("Colored Window Buttons"));
@@ -249,6 +418,9 @@ private:
         m_auto->setChecked(automatic);
         for (size_t i = 0; i < m_swatches.size(); ++i)
             m_swatches[i]->setChecked(theme.highlight == kAccentColors[i]);
+        m_colorSlider->setColor(theme.highlight);
+        m_autoAccent->setChecked(m_appearance.autoAccentFromWallpaper());
+        m_tintedIcons->setChecked(m_appearance.tintedIcons());
         m_reduceTransparency->setChecked(m_appearance.reduceTransparency());
         m_coloredWindowControls->setChecked(m_appearance.coloredWindowControls());
     }
@@ -259,6 +431,9 @@ private:
     ImageSelectionItem* m_dark;
     ImageSelectionItem* m_auto;
     std::vector<AccentSwatch*> m_swatches;
+    AccentColorSlider* m_colorSlider;
+    SwitchRow* m_autoAccent;
+    SwitchRow* m_tintedIcons;
     SwitchRow* m_reduceTransparency;
     SwitchRow* m_coloredWindowControls;
 };
