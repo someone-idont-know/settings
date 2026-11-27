@@ -1,8 +1,9 @@
 # Settings
 
-The System Settings application for Cutefish Desktop.
+The System Settings application for Cutefish Desktop (With custom accent colors slider, matugen and tint)
 
-<img src="screenshots/settings.png" alt="Settings" width="937">
+<img width="1121" height="765" alt="image" src="https://github.com/user-attachments/assets/9629cec6-772d-4c0e-b384-a771d4535026" />
+
 
 ## Dependencies
 
