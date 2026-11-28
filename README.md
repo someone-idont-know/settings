@@ -2,7 +2,9 @@
 
 The System Settings application for Cutefish Desktop (With custom accent colors slider, matugen and tint)
 
-<img width="1121" height="765" alt="image" src="https://github.com/user-attachments/assets/9629cec6-772d-4c0e-b384-a771d4535026" />
+<img width="862" height="741" alt="image" src="https://github.com/user-attachments/assets/f28c2ebb-204f-4390-86e3-697c3bd7270c" />
+
+
 
 
 ## Dependencies
